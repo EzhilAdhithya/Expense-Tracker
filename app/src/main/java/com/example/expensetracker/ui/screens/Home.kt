@@ -21,6 +21,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.expensetracker.data.WS_PG
+import com.example.expensetracker.data.WS_SITE
 import com.example.expensetracker.ui.AppVm
 import com.example.expensetracker.ui.Body
 import com.example.expensetracker.ui.Chip
@@ -41,6 +43,7 @@ fun HomeScreen(vm: AppVm, go: (String) -> Unit) {
     val budgets by vm.budgets.collectAsStateWithLifecycle()
     val ws by vm.activeWs.collectAsStateWithLifecycle()
     val orgCount by vm.workspaces.collectAsStateWithLifecycle()
+    val tenants by vm.tenants.collectAsStateWithLifecycle()
     val hide = s?.hideBalance == true
     val month = l.inRange(monthRange())
     val monthName = LocalDate.now().month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
@@ -71,10 +74,30 @@ fun HomeScreen(vm: AppVm, go: (String) -> Unit) {
         }
 
         ChipRow {
+            if (ws?.type == WS_PG) Chip("Tenants") { go("tenants") }
+            if (ws?.type == WS_SITE) Chip("Site report") { go("site") }
             Chip("Cash flow") { go("cashflow") }
             Chip("Trips") { go("trips") }
             Chip("Goals") { go("goals") }
             Chip("Ask") { go("ask") }
+        }
+
+        if (ws?.type == WS_PG && tenants.any { it.active }) {
+            val wid = vm.wsId()
+            val active = tenants.filter { it.active }
+            val due = active.sumOf { it.rent }
+            val got = active.sumOf { l.rentPaid(wid, it.id, monthRange()) }
+            Glass(onClick = { go("tenants") }) {
+                Body("Rent, $monthName", bold = true)
+                Sub(if (hide) "••••" else "${money(got)} collected of ${money(due)}")
+                if (due > got && !hide) Sub("${money(due - got)} still to collect from ${active.count { l.rentPaid(wid, it.id, monthRange()) < it.rent }} tenants")
+            }
+        }
+        if (ws?.type == WS_SITE && l.owed() > 0) {
+            Glass(onClick = { go("site") }) {
+                Body("Owed to suppliers", bold = true)
+                Sub(if (hide) "••••" else money(l.owed()))
+            }
         }
 
         // Budgets that are nearly used up

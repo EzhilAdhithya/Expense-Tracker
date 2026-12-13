@@ -12,6 +12,7 @@ import com.example.expensetracker.data.RecurringRule
 import com.example.expensetracker.data.Repo
 import com.example.expensetracker.data.Snapshot
 import com.example.expensetracker.data.SubCategory
+import com.example.expensetracker.data.Tenant
 import com.example.expensetracker.data.Txn
 import com.example.expensetracker.data.Workspace
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
@@ -76,6 +77,7 @@ object Sync {
         s.recurring.forEach { add(Triple("rec_${it.id}", json.encodeToString(it), it.updatedAt)) }
         s.goals.forEach { add(Triple("goal_${it.id}", json.encodeToString(it), it.updatedAt)) }
         s.budgets.forEach { add(Triple("bud_${it.id}", json.encodeToString(it), it.updatedAt)) }
+        s.tenants.forEach { add(Triple("ten_${it.id}", json.encodeToString(it), it.updatedAt)) }
     }
 
     /** Sends local changes since [since], takes remote changes, and returns the time to remember. */
@@ -99,7 +101,7 @@ object Sync {
         val cats = mutableListOf<Category>(); val subs = mutableListOf<SubCategory>()
         val txns = mutableListOf<Txn>(); val recs = mutableListOf<RecurringRule>()
         val goals = mutableListOf<Goal>(); val buds = mutableListOf<Budget>()
-        val wss = mutableListOf<Workspace>()
+        val wss = mutableListOf<Workspace>(); val tens = mutableListOf<Tenant>()
         for (d in snap.documents) {
             val body = d.getString("json") ?: continue
             when (d.id.substringBefore('_')) {
@@ -110,9 +112,10 @@ object Sync {
                 "rec" -> recs += json.decodeFromString<RecurringRule>(body)
                 "goal" -> goals += json.decodeFromString<Goal>(body)
                 "bud" -> buds += json.decodeFromString<Budget>(body)
+                "ten" -> tens += json.decodeFromString<Tenant>(body)
             }
         }
-        repo.apply(Snapshot(0, wss, cats, subs, txns, recs, goals, buds))
+        repo.apply(Snapshot(0, wss, cats, subs, txns, recs, goals, buds, tens))
         return started
     }
 

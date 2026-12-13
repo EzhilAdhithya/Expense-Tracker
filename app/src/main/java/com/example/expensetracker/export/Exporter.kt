@@ -14,6 +14,10 @@ class Row(
     val sub: String,
     val note: String,
     val amount: Long,
+    val party: String = "",
+    val stage: String = "",
+    val room: String = "",
+    val ref: String = "",
 )
 
 class ReportData(
@@ -29,10 +33,15 @@ object Exporter {
     private fun q(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
 
     fun csv(d: ReportData): ByteArray {
-        val sb = StringBuilder("Date,Type,Category,Sub-category,Note,Amount (INR)\n")
+        val extra = d.rows.any { it.party.isNotEmpty() || it.stage.isNotEmpty() || it.room.isNotEmpty() || it.ref.isNotEmpty() }
+        val sb = StringBuilder("Date,Type,Category,Sub-category,Note,Amount (INR)")
+        if (extra) sb.append(",Paid to or from,Stage,Room,Bill or receipt no")
+        sb.append("\n")
         for (r in d.rows) {
             val a = r.amount / 100.0
-            sb.append("${r.date},${r.type},${q(r.category)},${q(r.sub)},${q(r.note)},${"%.2f".format(a)}\n")
+            sb.append("${r.date},${r.type},${q(r.category)},${q(r.sub)},${q(r.note)},${"%.2f".format(a)}")
+            if (extra) sb.append(",${q(r.party)},${q(r.stage)},${q(r.room)},${q(r.ref)}")
+            sb.append("\n")
         }
         return ("﻿" + sb.toString()).toByteArray(Charsets.UTF_8) // BOM so Excel reads ₹ and accents
     }

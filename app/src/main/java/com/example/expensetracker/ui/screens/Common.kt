@@ -139,6 +139,10 @@ fun TxnRow(l: Ledger, t: Txn, hide: Boolean = false, onClick: () -> Unit) {
         append(fmtDay(t.day))
         if (s != null && c != null) append(" · ").append(c.name)
         if (t.method.isNotBlank()) append(" · ").append(t.method)
+        if (t.party.isNotBlank()) append(" · ").append(t.party)
+        if (t.room.isNotBlank()) append(" · Room ").append(t.room)
+        if (t.stage.isNotBlank()) append(" · ").append(t.stage)
+        if (t.unpaid) append(" · not paid")
         if (t.recurringId != null) append(" · repeats")
         if (t.note.isNotBlank() && t.note != title) append(" · ").append(t.note)
     }

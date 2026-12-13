@@ -15,6 +15,7 @@ class Repo(private val db: AppDb) {
     val recurring = db.recurring().all()
     val goals = db.goals().all()
     val budgets = db.budgets().all()
+    val tenants = db.tenants().all()
 
     suspend fun save(w: Workspace) = db.workspaces().put(w.copy(updatedAt = now()))
     suspend fun save(c: Category) = db.categories().put(c.copy(updatedAt = now()))
@@ -23,6 +24,7 @@ class Repo(private val db: AppDb) {
     suspend fun save(r: RecurringRule) = db.recurring().put(r.copy(updatedAt = now()))
     suspend fun save(g: Goal) = db.goals().put(g.copy(updatedAt = now()))
     suspend fun save(b: Budget) = db.budgets().put(b.copy(updatedAt = now()))
+    suspend fun save(t: Tenant) = db.tenants().put(t.copy(updatedAt = now()))
 
     /** Deleting keeps a marker so that the delete also reaches other devices on sync. */
     suspend fun deleteTxn(id: String) { db.txns().get(id)?.let { save(it.copy(deleted = true)) } }
@@ -55,18 +57,28 @@ class Repo(private val db: AppDb) {
         seedWorkspace(DEFAULT_WS)
     }
 
-    private suspend fun seedWorkspace(ws: String) {
-        for (s in Seed.categories(ws)) {
-            db.categories().put(s.category)
-            for (n in s.subs) db.subs().put(SubCategory("${s.category.id}-$n", s.category.id, n, now()))
+    /** Adds the starter categories of this type. A category that already exists is left alone. */
+    private suspend fun seedWorkspace(ws: String, type: String = WS_GENERAL) {
+        for (s in Seed.categories(ws, type)) {
+            if (db.categories().get(s.category.id) == null) db.categories().put(s.category)
+            for (n in s.subs) {
+                val sid = "${s.category.id}-$n"
+                if (db.subs().get(sid) == null) db.subs().put(SubCategory(sid, s.category.id, n, now()))
+            }
         }
     }
 
-    suspend fun addWorkspace(name: String): String {
+    suspend fun addWorkspace(name: String, type: String = WS_GENERAL): String {
         val id = newId()
-        db.workspaces().put(Workspace(id, name.trim(), 0, now()))
-        seedWorkspace(id)
+        db.workspaces().put(Workspace(id, name.trim(), 0, now(), type = type))
+        seedWorkspace(id, type)
         return id
+    }
+
+    /** Changes the type of an existing organization and adds the starter categories of the new type. */
+    suspend fun setWorkspaceType(w: Workspace, type: String) {
+        save(w.copy(type = type))
+        if (type != WS_GENERAL) seedWorkspace(w.id, type)
     }
 
     /** Hides the organization and everything in it. The change reaches other devices on the next sync. */
@@ -75,6 +87,7 @@ class Repo(private val db: AppDb) {
         db.recurring().inWorkspace(id).forEach { save(it.copy(deleted = true)) }
         db.goals().inWorkspace(id).forEach { save(it.copy(deleted = true)) }
         db.budgets().inWorkspace(id).forEach { save(it.copy(deleted = true)) }
+        db.tenants().inWorkspace(id).forEach { save(it.copy(deleted = true)) }
         db.subs().inWorkspace(id).forEach { save(it.copy(deleted = true)) }
         db.categories().inWorkspace(id).forEach { save(it.copy(deleted = true)) }
         db.workspaces().get(id)?.let { save(it.copy(deleted = true)) }
@@ -88,6 +101,7 @@ class Repo(private val db: AppDb) {
         recurring = db.recurring().changedSince(since),
         goals = db.goals().changedSince(since),
         budgets = db.budgets().changedSince(since),
+        tenants = db.tenants().changedSince(since),
     )
 
     /** Merges a snapshot: an item is taken only when it is newer than the local copy. */
@@ -99,5 +113,6 @@ class Repo(private val db: AppDb) {
         db.recurring().putAll(s.recurring.filter { n -> db.recurring().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })
         db.goals().putAll(s.goals.filter { n -> db.goals().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })
         db.budgets().putAll(s.budgets.filter { n -> db.budgets().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })
+        db.tenants().putAll(s.tenants.filter { n -> db.tenants().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })
     }
 }

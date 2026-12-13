@@ -29,6 +29,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.expensetracker.data.EXPENSE
 import com.example.expensetracker.data.INCOME
 import com.example.expensetracker.data.RecurringRule
+import com.example.expensetracker.data.SITE_STAGES
+import com.example.expensetracker.data.WS_PG
+import com.example.expensetracker.data.WS_SITE
 import com.example.expensetracker.data.SubCategory
 import com.example.expensetracker.data.Txn
 import com.example.expensetracker.data.newId
@@ -54,6 +57,10 @@ import com.example.expensetracker.util.today
 @Composable
 fun EntryScreen(vm: AppVm, editId: String?, close: () -> Unit) {
     val l by vm.ledger.collectAsStateWithLifecycle()
+    val ws by vm.activeWs.collectAsStateWithLifecycle()
+    val tenants by vm.tenants.collectAsStateWithLifecycle()
+    val isPg = ws?.type == WS_PG
+    val isSite = ws?.type == WS_SITE
     val existing = remember(editId, l.txns) { editId?.let { id -> l.txns.firstOrNull { it.id == id } } }
 
     var type by remember(existing?.id) { mutableStateOf(existing?.type ?: EXPENSE) }
@@ -63,6 +70,15 @@ fun EntryScreen(vm: AppVm, editId: String?, close: () -> Unit) {
     var note by remember(existing?.id) { mutableStateOf(existing?.note ?: "") }
     var dayV by remember(existing?.id) { mutableLongStateOf(existing?.day ?: today()) }
     var method by remember(existing?.id) { mutableStateOf(existing?.method ?: "UPI") }
+    var party by remember(existing?.id) { mutableStateOf(existing?.party ?: "") }
+    var ref by remember(existing?.id) { mutableStateOf(existing?.ref ?: "") }
+    var stage by remember(existing?.id) { mutableStateOf(existing?.stage ?: "") }
+    var room by remember(existing?.id) { mutableStateOf(existing?.room ?: "") }
+    var qtyText by remember(existing?.id) { mutableStateOf(existing?.qty?.takeIf { it > 0 }?.let { qtyStr(it) } ?: "") }
+    var unit by remember(existing?.id) { mutableStateOf(existing?.unit ?: "") }
+    var rateText by remember(existing?.id) { mutableStateOf(existing?.rate?.takeIf { it > 0 }?.let { trimAmount(it) } ?: "") }
+    var unpaid by remember(existing?.id) { mutableStateOf(existing?.unpaid ?: false) }
+    var tenantId by remember(existing?.id) { mutableStateOf(existing?.tenantId ?: "") }
     var repeatMonthly by remember { mutableStateOf(false) }
     var pickDate by remember { mutableStateOf(false) }
     var newSub by remember { mutableStateOf(false) }
@@ -106,6 +122,49 @@ fun EntryScreen(vm: AppVm, editId: String?, close: () -> Unit) {
         }
 
         Field("Note", note, { note = it })
+
+        // Fields that only a PG or a construction site needs
+        if (isPg) {
+            if (type == INCOME && tenants.any { it.active }) {
+                Sub("Tenant")
+                ChipRow {
+                    Chip("None", tenantId.isEmpty()) { tenantId = "" }
+                    tenants.filter { it.active }.forEach { t ->
+                        Chip(t.name, tenantId == t.id) { tenantId = t.id; party = t.name; room = t.room }
+                    }
+                }
+            }
+            Field(if (type == INCOME) "Received from" else "Paid to", party, { party = it })
+            Field("Room or bed", room, { room = it })
+            Field("Receipt or bill number", ref, { ref = it })
+        }
+        if (isSite) {
+            if (type == EXPENSE) {
+                Sub("Stage of work")
+                ChipRow {
+                    Chip("None", stage.isEmpty()) { stage = "" }
+                    SITE_STAGES.forEach { st -> Chip(st, stage == st) { stage = st } }
+                }
+            }
+            Field(if (type == INCOME) "Received from" else "Supplier or worker", party, { party = it })
+            if (type == EXPENSE) {
+                val qty = qtyText.toDoubleOrNull() ?: 0.0
+                val rate = parseAmount(rateText)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Field("Quantity", qtyText, { qtyText = it }, Modifier.weight(1f), number = true)
+                    Field("Unit, such as bags", unit, { unit = it }, Modifier.weight(1f))
+                }
+                Field("Rate per unit, in rupees", rateText, { rateText = it }, number = true)
+                if (qty > 0 && rate > 0) {
+                    val total = Math.round(qty * rate)
+                    Chip("Use ${money(total)} as the amount") { amountText = trimAmount(total) }
+                }
+            }
+            Field("Bill number", ref, { ref = it })
+            if (type == EXPENSE) {
+                ToggleRow("Not paid yet", "Bought on credit. It counts as a cost, and as cash out only when you mark it paid.", unpaid) { unpaid = it }
+            }
+        }
         ChipRow {
             Chip(fmtDayYear(dayV)) { pickDate = true }
             listOf("UPI", "Cash", "Card").forEach { m -> Chip(m, method == m) { method = m } }
@@ -132,7 +191,15 @@ fun EntryScreen(vm: AppVm, editId: String?, close: () -> Unit) {
         PrimaryButton(if (existing != null) "Save changes" else if (type == INCOME) "Save income" else "Save expense", enabled = amount > 0 && activeCat != null) {
             val c = activeCat ?: return@PrimaryButton
             val t = (existing ?: Txn(newId(), type, amount, c.id, subId, note.trim(), dayV, method, null, now(), workspaceId = vm.wsId()))
-                .copy(type = type, amount = amount, categoryId = c.id, subCategoryId = subId, note = note.trim(), day = dayV, method = method)
+                .copy(
+                    type = type, amount = amount, categoryId = c.id, subCategoryId = subId, note = note.trim(), day = dayV, method = method,
+                    party = party.trim(), ref = ref.trim(), stage = if (type == EXPENSE) stage else "", room = room.trim(),
+                    qty = if (type == EXPENSE) qtyText.toDoubleOrNull() ?: 0.0 else 0.0,
+                    unit = if (type == EXPENSE) unit.trim() else "",
+                    rate = if (type == EXPENSE) parseAmount(rateText) else 0L,
+                    unpaid = unpaid && type == EXPENSE,
+                    tenantId = if (type == INCOME) tenantId else "",
+                )
             vm.save(t)
             if (repeatMonthly) {
                 val first = day(dayV).plusMonths(1).toEpochDay()
@@ -169,6 +236,8 @@ fun EntryScreen(vm: AppVm, editId: String?, close: () -> Unit) {
         )
     }
 }
+
+private fun qtyStr(d: Double): String = if (d == Math.floor(d)) d.toLong().toString() else d.toString()
 
 private fun trimAmount(p: Long): String {
     val whole = p / 100; val frac = (p % 100).toInt()

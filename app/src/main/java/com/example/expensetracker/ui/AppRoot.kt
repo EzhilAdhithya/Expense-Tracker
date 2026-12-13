@@ -30,6 +30,8 @@ import com.example.expensetracker.ui.screens.OnboardingScreen
 import com.example.expensetracker.ui.screens.RecurringNewScreen
 import com.example.expensetracker.ui.screens.RecurringScreen
 import com.example.expensetracker.ui.screens.SettingsScreen
+import com.example.expensetracker.ui.screens.SiteScreen
+import com.example.expensetracker.ui.screens.TenantsScreen
 import com.example.expensetracker.ui.screens.SignInScreen
 import com.example.expensetracker.ui.screens.TripsScreen
 import com.example.expensetracker.ui.screens.WorkspacesScreen
@@ -94,6 +96,8 @@ fun AppRoot(vm: AppVm, activity: Activity) {
                     composable("recurring") { RecurringScreen(vm, { nav.popBackStack() }, ::go) }
                     composable("recurringnew") { RecurringNewScreen(vm) { nav.popBackStack() } }
                     composable("workspaces") { WorkspacesScreen(vm) { nav.popBackStack() } }
+                    composable("tenants") { TenantsScreen(vm) { nav.popBackStack() } }
+                    composable("site") { SiteScreen(vm) { nav.popBackStack() } }
                     composable("budgets") { BudgetsScreen(vm) { nav.popBackStack() } }
                 }
             }

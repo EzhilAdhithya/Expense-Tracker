@@ -13,6 +13,8 @@ import com.example.expensetracker.data.RecurringRule
 import com.example.expensetracker.data.Settings
 import com.example.expensetracker.data.Snapshot
 import com.example.expensetracker.data.SubCategory
+import com.example.expensetracker.data.Tenant
+import com.example.expensetracker.data.WS_GENERAL
 import com.example.expensetracker.data.Txn
 import com.example.expensetracker.sync.Sync
 import com.example.expensetracker.util.Ledger
@@ -50,6 +52,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val goals = combine(repo.goals, activeWs) { g, w -> g.filter { it.workspaceId == (w?.id ?: DEFAULT_WS) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val tenants = combine(repo.tenants, activeWs) { t, w -> t.filter { it.workspaceId == (w?.id ?: DEFAULT_WS) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val budgets = combine(repo.budgets, ledger) { b, l -> b.filter { l.cat(it.id) != null } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -75,7 +79,13 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun setHide(v: Boolean) = launch { prefs.setHide(v) }
     fun setOpening(v: Long) = launch { activeWs.value?.let { repo.save(it.copy(opening = v)) } }
     fun switchWorkspace(id: String) = launch { prefs.setActiveWs(id) }
-    fun addWorkspace(name: String) = launch { prefs.setActiveWs(repo.addWorkspace(name)) }
+    fun addWorkspace(name: String, type: String = WS_GENERAL) = launch { prefs.setActiveWs(repo.addWorkspace(name, type)) }
+    fun updateWorkspace(w: Workspace, name: String, type: String) = launch {
+        val renamed = w.copy(name = name.trim())
+        if (type != w.type) repo.setWorkspaceType(renamed, type) else repo.save(renamed)
+    }
+    fun setSite(budget: Long, area: Long) = launch { activeWs.value?.let { repo.save(it.copy(budget = budget, area = area)) } }
+    fun save(t: Tenant) = launch { repo.save(t) }
     fun renameWorkspace(w: Workspace, name: String) = launch { repo.save(w.copy(name = name.trim())) }
     fun deleteWorkspace(id: String) = launch { repo.deleteWorkspace(id) }
     fun setReminder(on: Boolean, hour: Int) = launch {

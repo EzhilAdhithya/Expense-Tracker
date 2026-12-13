@@ -5,6 +5,7 @@ import com.example.expensetracker.data.Txn
 import com.example.expensetracker.data.Category
 import com.example.expensetracker.data.EXPENSE
 import com.example.expensetracker.data.INCOME
+import com.example.expensetracker.data.Seed
 import com.example.expensetracker.data.SubCategory
 import java.time.LocalDate
 import java.time.YearMonth
@@ -76,7 +77,16 @@ class Ledger(
     fun inRange(r: LongRange) = txns.filter { it.day in r }
     fun income(list: List<Txn> = txns) = list.filter { it.type == INCOME }.sumOf { it.amount }
     fun expense(list: List<Txn> = txns) = list.filter { it.type == EXPENSE }.sumOf { it.amount }
-    val balance get() = opening + income() - expense()
+    /** Cash actually spent. A bill bought on credit and not paid yet is a cost, but not cash out. */
+    fun cashExpense(list: List<Txn> = txns) = list.filter { it.type == EXPENSE && !it.unpaid }.sumOf { it.amount }
+    /** Total of bills bought on credit and still unpaid. */
+    fun owed() = txns.filter { it.type == EXPENSE && it.unpaid }.sumOf { it.amount }
+    val balance get() = opening + income() - cashExpense()
+
+    /** PG: rent collected from one tenant in a date range. */
+    fun rentPaid(ws: String, tenantId: String, r: LongRange) = txns.filter {
+        it.type == INCOME && it.tenantId == tenantId && it.categoryId == Seed.rentId(ws) && it.day in r
+    }.sumOf { it.amount }
 
     fun safePerDay(): Long {
         val t = LocalDate.now()

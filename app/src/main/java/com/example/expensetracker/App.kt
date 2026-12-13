@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.room.Room
 import com.example.expensetracker.data.AppDb
 import com.example.expensetracker.data.MIGRATION_1_2
+import com.example.expensetracker.data.MIGRATION_2_3
 import com.example.expensetracker.data.Prefs
 import com.example.expensetracker.data.Repo
 import com.example.expensetracker.work.Scheduler
@@ -20,7 +21,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        val db = Room.databaseBuilder(this, AppDb::class.java, "expenses.db").addMigrations(MIGRATION_1_2).build()
+        val db = Room.databaseBuilder(this, AppDb::class.java, "expenses.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
         repo = Repo(db)
         prefs = Prefs(this)
         Scheduler.createChannel(this)

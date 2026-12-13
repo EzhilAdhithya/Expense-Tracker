@@ -8,6 +8,8 @@ import com.example.expensetracker.data.RecurringRule
 import com.example.expensetracker.data.Seed
 import com.example.expensetracker.data.SubCategory
 import com.example.expensetracker.data.Txn
+import com.example.expensetracker.data.WS_PG
+import com.example.expensetracker.data.WS_SITE
 import com.example.expensetracker.util.Ledger
 import com.example.expensetracker.util.advance
 import com.example.expensetracker.util.money
@@ -148,5 +150,49 @@ class OrganizationTest {
     @Test fun educationHasTheStudentSubCategories() {
         val edu = Seed.categories("org-a").first { it.category.name == "Education" }
         assertEquals(listOf("Tuition fee", "Hostel fee", "Mess fee"), edu.subs)
+    }
+}
+
+class OrganizationTypeTest {
+    @Test fun pgHasRentAndDepositCategories() {
+        val cats = Seed.categories("pg1", WS_PG).map { it.category }
+        assertTrue(cats.any { it.id == Seed.rentId("pg1") && it.kind == INCOME })
+        assertTrue(cats.any { it.id == Seed.depositInId("pg1") && it.kind == INCOME })
+        assertTrue(cats.any { it.id == Seed.depositOutId("pg1") && it.kind == EXPENSE })
+    }
+
+    @Test fun siteHasMaterialsAndLabour() {
+        val names = Seed.categories("s1", WS_SITE).map { it.category.name }
+        assertTrue("Materials" in names && "Labour" in names)
+    }
+
+    @Test fun typeCategoriesAreInsideTheirOrganization() {
+        val all = Seed.categories("s1", WS_SITE) + Seed.categories("pg1", WS_PG)
+        assertTrue(all.all { it.category.id.startsWith(it.category.workspaceId + "-") })
+    }
+
+    private fun t(id: String, type: String, amt: Long, unpaid: Boolean = false, cat: String = "c", tenant: String = "", day: Long = 10) =
+        Txn(id, type, amt, cat, null, "", day, "UPI", null, 0, unpaid = unpaid, tenantId = tenant)
+
+    @Test fun unpaidBillIsACostButNotCashOut() {
+        val l = Ledger(listOf(t("1", INCOME, 100_000), t("2", EXPENSE, 30_000), t("3", EXPENSE, 20_000, unpaid = true)), emptyList(), emptyList(), 0)
+        assertEquals(50_000L, l.expense())
+        assertEquals(20_000L, l.owed())
+        assertEquals(70_000L, l.balance)
+    }
+
+    @Test fun rentPaidCountsOnlyThatTenantsRentInTheRange() {
+        val rent = Seed.rentId("pg1")
+        val l = Ledger(
+            listOf(
+                t("1", INCOME, 500_000, cat = rent, tenant = "a", day = 5),
+                t("2", INCOME, 200_000, cat = rent, tenant = "a", day = 20),
+                t("3", INCOME, 500_000, cat = rent, tenant = "b", day = 5),
+                t("4", INCOME, 900_000, cat = Seed.depositInId("pg1"), tenant = "a", day = 5),
+                t("5", INCOME, 500_000, cat = rent, tenant = "a", day = 40),
+            ),
+            emptyList(), emptyList(), 0,
+        )
+        assertEquals(700_000L, l.rentPaid("pg1", "a", 1L..31L))
     }
 }

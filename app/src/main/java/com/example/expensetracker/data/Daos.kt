@@ -25,6 +25,22 @@ interface WorkspaceDao {
 }
 
 @Dao
+interface TenantDao {
+    @Query("SELECT * FROM tenants WHERE deleted = 0 ORDER BY name")
+    fun all(): Flow<List<Tenant>>
+    @Query("SELECT * FROM tenants WHERE workspaceId = :ws AND deleted = 0")
+    suspend fun inWorkspace(ws: String): List<Tenant>
+    @Query("SELECT * FROM tenants WHERE id = :id")
+    suspend fun get(id: String): Tenant?
+    @Query("SELECT * FROM tenants WHERE updatedAt > :since")
+    suspend fun changedSince(since: Long): List<Tenant>
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(item: Tenant)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putAll(items: List<Tenant>)
+}
+
+@Dao
 interface CategoryDao {
     @Query("SELECT * FROM categories WHERE deleted = 0 ORDER BY name")
     fun all(): Flow<List<Category>>
@@ -127,8 +143,8 @@ interface BudgetDao {
 }
 
 @Database(
-    entities = [Workspace::class, Category::class, SubCategory::class, Txn::class, RecurringRule::class, Goal::class, Budget::class],
-    version = 2,
+    entities = [Workspace::class, Category::class, SubCategory::class, Txn::class, RecurringRule::class, Goal::class, Budget::class, Tenant::class],
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDb : RoomDatabase() {
@@ -139,6 +155,7 @@ abstract class AppDb : RoomDatabase() {
     abstract fun recurring(): RecurringDao
     abstract fun goals(): GoalDao
     abstract fun budgets(): BudgetDao
+    abstract fun tenants(): TenantDao
 }
 
 /** Version 1 had a single set of data. It all moves into the "default" organization. */
@@ -148,5 +165,24 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         for (t in listOf("categories", "txns", "recurring", "goals")) {
             db.execSQL("ALTER TABLE `$t` ADD COLUMN `workspaceId` TEXT NOT NULL DEFAULT 'default'")
         }
+    }
+}
+
+/** Adds organization types, the extra entry fields and the tenants table. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `workspaces` ADD COLUMN `type` TEXT NOT NULL DEFAULT 'GENERAL'")
+        db.execSQL("ALTER TABLE `workspaces` ADD COLUMN `budget` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `workspaces` ADD COLUMN `area` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `txns` ADD COLUMN `party` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `txns` ADD COLUMN `ref` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `txns` ADD COLUMN `stage` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `txns` ADD COLUMN `room` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `txns` ADD COLUMN `qty` REAL NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `txns` ADD COLUMN `unit` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `txns` ADD COLUMN `rate` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `txns` ADD COLUMN `unpaid` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `txns` ADD COLUMN `tenantId` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `tenants` (`id` TEXT NOT NULL, `workspaceId` TEXT NOT NULL, `name` TEXT NOT NULL, `phone` TEXT NOT NULL, `room` TEXT NOT NULL, `rent` INTEGER NOT NULL, `deposit` INTEGER NOT NULL, `joinDay` INTEGER NOT NULL, `dueDay` INTEGER NOT NULL, `active` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, PRIMARY KEY(`id`))")
     }
 }

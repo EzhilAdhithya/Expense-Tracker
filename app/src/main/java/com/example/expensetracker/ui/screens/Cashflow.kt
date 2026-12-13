@@ -138,7 +138,7 @@ private fun ExportSheet(l: Ledger, orgName: String) {
         val (r, label) = periodRange(period)
         val items = l.inRange(r).sortedBy { it.day }
         val rows = items.map { t ->
-            ExRow(fmtDayYear(t.day), t.type, l.cat(t.categoryId)?.name.orEmpty(), l.sub(t.subCategoryId)?.name.orEmpty(), t.note, t.amount)
+            ExRow(fmtDayYear(t.day), t.type, l.cat(t.categoryId)?.name.orEmpty(), l.sub(t.subCategoryId)?.name.orEmpty(), t.note, t.amount, party = t.party, stage = t.stage, room = t.room, ref = t.ref)
         }
         val by = l.expenseByCategory(items).map { it.first.name to it.second }
         val first = items.firstOrNull()?.day; val last = items.lastOrNull()?.day
