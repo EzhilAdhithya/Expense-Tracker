@@ -1,0 +1,2 @@
+Open this folder in Android Studio. It will create the Gradle wrapper and sync.
+If it asks to use a different Gradle or plugin version, accept the suggested one.

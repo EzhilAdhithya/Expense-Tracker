@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Expense tracker</string>
+    <!-- Replace with the address of your hosted privacy policy page -->
+    <string name="privacy_policy_url">https://example.com/privacy</string>
+</resources>

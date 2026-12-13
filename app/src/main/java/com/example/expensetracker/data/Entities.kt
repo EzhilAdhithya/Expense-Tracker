@@ -1,0 +1,101 @@
+package com.example.expensetracker.data
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
+
+const val EXPENSE = "EXPENSE"
+const val INCOME = "INCOME"
+
+/** A category. A trip (trip1, trip2...) is a category with isTrip = true. */
+@Serializable
+@Entity(tableName = "categories")
+data class Category(
+    @PrimaryKey val id: String,
+    val name: String,
+    val icon: String,
+    val kind: String = EXPENSE,
+    val isTrip: Boolean = false,
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)
+
+/** For example Tuition fee under Education. */
+@Serializable
+@Entity(tableName = "subcategories")
+data class SubCategory(
+    @PrimaryKey val id: String,
+    val categoryId: String,
+    val name: String,
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)
+
+/** amount is stored in paise (1 rupee = 100). day is a LocalDate epoch day. */
+@Serializable
+@Entity(tableName = "txns")
+data class Txn(
+    @PrimaryKey val id: String,
+    val type: String,
+    val amount: Long,
+    val categoryId: String,
+    val subCategoryId: String? = null,
+    val note: String = "",
+    val day: Long,
+    val method: String = "UPI",
+    val recurringId: String? = null,
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)
+
+@Serializable
+@Entity(tableName = "recurring")
+data class RecurringRule(
+    @PrimaryKey val id: String,
+    val name: String,
+    val type: String,
+    val amount: Long,
+    val categoryId: String,
+    val subCategoryId: String? = null,
+    val period: String = "MONTHLY", // DAILY, WEEKLY, MONTHLY, YEARLY
+    val every: Int = 1,
+    val startDay: Long,
+    val endDay: Long? = null,
+    val nextDay: Long,
+    val active: Boolean = true,
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)
+
+@Serializable
+@Entity(tableName = "goals")
+data class Goal(
+    @PrimaryKey val id: String,
+    val name: String,
+    val target: Long,
+    val saved: Long,
+    val targetDay: Long,
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)
+
+/** id is the category id, so each category has at most one monthly budget. */
+@Serializable
+@Entity(tableName = "budgets")
+data class Budget(
+    @PrimaryKey val id: String,
+    val limit: Long,
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)
+
+@Serializable
+data class Snapshot(
+    val version: Int = 1,
+    val categories: List<Category> = emptyList(),
+    val subs: List<SubCategory> = emptyList(),
+    val txns: List<Txn> = emptyList(),
+    val recurring: List<RecurringRule> = emptyList(),
+    val goals: List<Goal> = emptyList(),
+    val budgets: List<Budget> = emptyList(),
+)

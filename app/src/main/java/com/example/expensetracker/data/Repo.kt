@@ -1,0 +1,76 @@
+package com.example.expensetracker.data
+
+import com.example.expensetracker.util.advance
+import java.time.LocalDate
+import java.util.UUID
+
+fun now() = System.currentTimeMillis()
+fun newId() = UUID.randomUUID().toString()
+
+class Repo(private val db: AppDb) {
+    val categories = db.categories().all()
+    val subs = db.subs().all()
+    val txns = db.txns().all()
+    val recurring = db.recurring().all()
+    val goals = db.goals().all()
+    val budgets = db.budgets().all()
+
+    suspend fun save(c: Category) = db.categories().put(c.copy(updatedAt = now()))
+    suspend fun save(s: SubCategory) = db.subs().put(s.copy(updatedAt = now()))
+    suspend fun save(t: Txn) = db.txns().put(t.copy(updatedAt = now()))
+    suspend fun save(r: RecurringRule) = db.recurring().put(r.copy(updatedAt = now()))
+    suspend fun save(g: Goal) = db.goals().put(g.copy(updatedAt = now()))
+    suspend fun save(b: Budget) = db.budgets().put(b.copy(updatedAt = now()))
+
+    /** Deleting keeps a marker so that the delete also reaches other devices on sync. */
+    suspend fun deleteTxn(id: String) { db.txns().get(id)?.let { save(it.copy(deleted = true)) } }
+    suspend fun deleteRecurring(id: String) { db.recurring().get(id)?.let { save(it.copy(deleted = true)) } }
+    suspend fun deleteGoal(id: String) { db.goals().get(id)?.let { save(it.copy(deleted = true)) } }
+    suspend fun deleteSub(id: String) { db.subs().get(id)?.let { save(it.copy(deleted = true)) } }
+    suspend fun deleteCategory(id: String) { db.categories().get(id)?.let { save(it.copy(deleted = true)) } }
+    suspend fun countOnDay(day: Long) = db.txns().countOnDay(day)
+
+    /** Adds the entries that were due since the last run, one per missed date. */
+    suspend fun runRecurring(today: Long = LocalDate.now().toEpochDay()) {
+        for (r in db.recurring().activeNow()) {
+            var next = r.nextDay
+            var guard = 0
+            while (next <= today && guard++ < 1000 && (r.endDay == null || next <= r.endDay)) {
+                // The id depends on the rule and the date, so two devices never add the same entry twice.
+                val id = UUID.nameUUIDFromBytes("${r.id}:$next".toByteArray()).toString()
+                if (db.txns().get(id) == null) {
+                    save(Txn(id, r.type, r.amount, r.categoryId, r.subCategoryId, r.name, next, "Auto", r.id, 0))
+                }
+                next = advance(r, next)
+            }
+            if (next != r.nextDay) save(r.copy(nextDay = next))
+        }
+    }
+
+    suspend fun seedIfNeeded(alreadySeeded: Boolean) {
+        if (alreadySeeded || db.categories().count() > 0) return
+        for (s in Seed.categories()) db.categories().put(s.category)
+        for (s in Seed.categories()) for (n in s.subs) {
+            db.subs().put(SubCategory("${s.category.id}-$n", s.category.id, n, now()))
+        }
+    }
+
+    suspend fun snapshotSince(since: Long) = Snapshot(
+        categories = db.categories().changedSince(since),
+        subs = db.subs().changedSince(since),
+        txns = db.txns().changedSince(since),
+        recurring = db.recurring().changedSince(since),
+        goals = db.goals().changedSince(since),
+        budgets = db.budgets().changedSince(since),
+    )
+
+    /** Merges a snapshot: an item is taken only when it is newer than the local copy. */
+    suspend fun apply(s: Snapshot) {
+        db.categories().putAll(s.categories.filter { n -> db.categories().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })
+        db.subs().putAll(s.subs.filter { n -> db.subs().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })
+        db.txns().putAll(s.txns.filter { n -> db.txns().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })
+        db.recurring().putAll(s.recurring.filter { n -> db.recurring().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })
+        db.goals().putAll(s.goals.filter { n -> db.goals().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })
+        db.budgets().putAll(s.budgets.filter { n -> db.budgets().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })
+    }
+}

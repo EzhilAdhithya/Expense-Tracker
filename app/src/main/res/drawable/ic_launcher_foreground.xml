@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder icon: a white rupee-like mark. Replace with the final app icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M36,30h40v8h-12.5c3.2,2.4 5.3,5.9 5.8,10H76v8h-6.4c-1.4,9.6 -9.4,16.4 -19.6,16.4H48L70,92h-11L36,70.4v-8h14c5.2,0 9.2,-2.5 10.4,-6.4H36v-8h24.1c-1.4,-3.3 -4.7,-5.6 -9.6,-5.6H36z"/>
+</vector>
