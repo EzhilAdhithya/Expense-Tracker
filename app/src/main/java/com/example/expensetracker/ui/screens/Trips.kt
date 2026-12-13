@@ -80,7 +80,7 @@ fun NewTagScreen(vm: AppVm, back: () -> Unit) {
                 if (pendingSubs.isNotEmpty()) ChipRow { pendingSubs.forEach { s -> Chip("$s  ×") { pendingSubs = pendingSubs - s } } }
             }
             PrimaryButton("Create", enabled = name.isNotBlank()) {
-                val c = Category(newId(), name.trim(), if (what == 1) "trip" else icon, if (what == 0 && income) INCOME else EXPENSE, what == 1, now())
+                val c = Category(newId(), name.trim(), if (what == 1) "trip" else icon, if (what == 0 && income) INCOME else EXPENSE, what == 1, now(), workspaceId = vm.wsId())
                 vm.save(c)
                 pendingSubs.forEach { vm.save(SubCategory(newId(), c.id, it, now())) }
                 name = ""; pendingSubs = emptyList()

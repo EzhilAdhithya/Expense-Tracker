@@ -3,7 +3,9 @@ package com.example.expensetracker
 import com.example.expensetracker.data.Category
 import com.example.expensetracker.data.EXPENSE
 import com.example.expensetracker.data.INCOME
+import com.example.expensetracker.data.DEFAULT_WS
 import com.example.expensetracker.data.RecurringRule
+import com.example.expensetracker.data.Seed
 import com.example.expensetracker.data.SubCategory
 import com.example.expensetracker.data.Txn
 import com.example.expensetracker.util.Ledger
@@ -11,6 +13,7 @@ import com.example.expensetracker.util.advance
 import com.example.expensetracker.util.money
 import com.example.expensetracker.util.parseAmount
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -126,5 +129,24 @@ class RecurrenceTest {
     @Test fun yearlyFromLeapDay() {
         val start = LocalDate.of(2028, 2, 29)
         assertEquals(LocalDate.of(2029, 2, 28), next(rule("YEARLY", 1, start), start.toEpochDay()))
+    }
+}
+
+class OrganizationTest {
+    @Test fun eachOrganizationGetsItsOwnCategoryIds() {
+        val a = Seed.categories("org-a").map { it.category }
+        val b = Seed.categories("org-b").map { it.category }
+        assertTrue(a.all { it.workspaceId == "org-a" && it.id.startsWith("org-a-") })
+        assertTrue(a.map { it.id }.intersect(b.map { it.id }.toSet()).isEmpty())
+    }
+
+    @Test fun defaultOrganizationKeepsTheOriginalIds() {
+        val d = Seed.categories().map { it.category }
+        assertTrue(d.all { it.workspaceId == DEFAULT_WS && it.id.startsWith("seed-") })
+    }
+
+    @Test fun educationHasTheStudentSubCategories() {
+        val edu = Seed.categories("org-a").first { it.category.name == "Education" }
+        assertEquals(listOf("Tuition fee", "Hostel fee", "Mess fee"), edu.subs)
     }
 }

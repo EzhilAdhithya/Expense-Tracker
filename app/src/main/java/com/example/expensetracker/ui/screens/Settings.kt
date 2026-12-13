@@ -37,7 +37,9 @@ fun SettingsScreen(vm: AppVm, back: () -> Unit, go: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val s by vm.settings.collectAsStateWithLifecycle()
     val st = s ?: return
-    var opening by remember(st.opening) { mutableStateOf(if (st.opening == 0L) "" else (st.opening / 100.0).toString().removeSuffix(".0")) }
+    val ws by vm.activeWs.collectAsStateWithLifecycle()
+    val openingNow = ws?.opening ?: 0L
+    var opening by remember(openingNow, ws?.id) { mutableStateOf(if (openingNow == 0L) "" else (openingNow / 100.0).toString().removeSuffix(".0")) }
 
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         vm.setReminder(ok, st.reminderHour)
@@ -63,12 +65,13 @@ fun SettingsScreen(vm: AppVm, back: () -> Unit, go: (String) -> Unit) {
         }
 
         Glass {
-            Body("Opening balance", bold = true)
-            Sub("Money you already had when you started. Current: ${money(st.opening)}")
+            Body("Opening balance: ${ws?.name ?: "Personal"}", bold = true)
+            Sub("Money this organization already had when you started. Current: ${money(openingNow)}")
             Field("Amount", opening, { opening = it }, number = true)
             Chip("Save") { vm.setOpening(parseAmount(opening)) }
         }
 
+        LinkRow("Organizations", ws?.name ?: "") { go("workspaces") }
         LinkRow("Categories and sub-categories") { go("newtag") }
         LinkRow("Recurring entries") { go("recurring") }
         LinkRow("Budgets") { go("budgets") }

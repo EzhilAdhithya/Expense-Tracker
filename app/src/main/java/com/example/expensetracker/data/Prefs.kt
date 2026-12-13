@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -16,7 +17,7 @@ data class Settings(
     val theme: Int = 0,              // 0 system, 1 light, 2 dark
     val reminderOn: Boolean = false,
     val reminderHour: Int = 21,
-    val opening: Long = 0L,          // opening balance in paise
+    val activeWs: String = "default",
     val hideBalance: Boolean = false,
     val lastSync: Long = 0L,
     val syncError: Boolean = false,
@@ -27,7 +28,7 @@ class Prefs(private val ctx: Context) {
     private val kTheme = intPreferencesKey("theme")
     private val kRemind = booleanPreferencesKey("reminder_on")
     private val kHour = intPreferencesKey("reminder_hour")
-    private val kOpening = longPreferencesKey("opening")
+    private val kActive = stringPreferencesKey("active_ws")
     private val kHide = booleanPreferencesKey("hide_balance")
     private val kSync = longPreferencesKey("last_sync")
     private val kSyncErr = booleanPreferencesKey("sync_error")
@@ -39,7 +40,7 @@ class Prefs(private val ctx: Context) {
             theme = it[kTheme] ?: 0,
             reminderOn = it[kRemind] ?: false,
             reminderHour = it[kHour] ?: 21,
-            opening = it[kOpening] ?: 0L,
+            activeWs = it[kActive] ?: "default",
             hideBalance = it[kHide] ?: false,
             lastSync = it[kSync] ?: 0L,
             syncError = it[kSyncErr] ?: false,
@@ -49,7 +50,7 @@ class Prefs(private val ctx: Context) {
     suspend fun setOnboarded() = ctx.store.edit { it[kOnboarded] = true }
     suspend fun setTheme(v: Int) = ctx.store.edit { it[kTheme] = v }
     suspend fun setReminder(on: Boolean, hour: Int) = ctx.store.edit { it[kRemind] = on; it[kHour] = hour }
-    suspend fun setOpening(v: Long) = ctx.store.edit { it[kOpening] = v }
+    suspend fun setActiveWs(id: String) = ctx.store.edit { it[kActive] = id }
     suspend fun setHide(v: Boolean) = ctx.store.edit { it[kHide] = v }
     suspend fun setSync(time: Long, error: Boolean) = ctx.store.edit {
         if (!error) it[kSync] = time

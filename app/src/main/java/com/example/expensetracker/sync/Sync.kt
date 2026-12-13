@@ -13,6 +13,7 @@ import com.example.expensetracker.data.Repo
 import com.example.expensetracker.data.Snapshot
 import com.example.expensetracker.data.SubCategory
 import com.example.expensetracker.data.Txn
+import com.example.expensetracker.data.Workspace
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
@@ -68,6 +69,7 @@ object Sync {
         FirebaseFirestore.getInstance().collection("users").document(uid).collection("items")
 
     private fun flatten(s: Snapshot): List<Triple<String, String, Long>> = buildList {
+        s.workspaces.forEach { add(Triple("ws_${it.id}", json.encodeToString(it), it.updatedAt)) }
         s.categories.forEach { add(Triple("cat_${it.id}", json.encodeToString(it), it.updatedAt)) }
         s.subs.forEach { add(Triple("sub_${it.id}", json.encodeToString(it), it.updatedAt)) }
         s.txns.forEach { add(Triple("txn_${it.id}", json.encodeToString(it), it.updatedAt)) }
@@ -97,9 +99,11 @@ object Sync {
         val cats = mutableListOf<Category>(); val subs = mutableListOf<SubCategory>()
         val txns = mutableListOf<Txn>(); val recs = mutableListOf<RecurringRule>()
         val goals = mutableListOf<Goal>(); val buds = mutableListOf<Budget>()
+        val wss = mutableListOf<Workspace>()
         for (d in snap.documents) {
             val body = d.getString("json") ?: continue
             when (d.id.substringBefore('_')) {
+                "ws" -> wss += json.decodeFromString<Workspace>(body)
                 "cat" -> cats += json.decodeFromString<Category>(body)
                 "sub" -> subs += json.decodeFromString<SubCategory>(body)
                 "txn" -> txns += json.decodeFromString<Txn>(body)
@@ -108,7 +112,7 @@ object Sync {
                 "bud" -> buds += json.decodeFromString<Budget>(body)
             }
         }
-        repo.apply(Snapshot(0, cats, subs, txns, recs, goals, buds))
+        repo.apply(Snapshot(0, wss, cats, subs, txns, recs, goals, buds))
         return started
     }
 

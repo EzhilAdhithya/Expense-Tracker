@@ -32,6 +32,7 @@ import com.example.expensetracker.ui.screens.RecurringScreen
 import com.example.expensetracker.ui.screens.SettingsScreen
 import com.example.expensetracker.ui.screens.SignInScreen
 import com.example.expensetracker.ui.screens.TripsScreen
+import com.example.expensetracker.ui.screens.WorkspacesScreen
 
 @Composable
 fun AppRoot(vm: AppVm, activity: Activity) {
@@ -92,6 +93,7 @@ fun AppRoot(vm: AppVm, activity: Activity) {
                     composable("settings") { SettingsScreen(vm, { nav.popBackStack() }, ::go) }
                     composable("recurring") { RecurringScreen(vm, { nav.popBackStack() }, ::go) }
                     composable("recurringnew") { RecurringNewScreen(vm) { nav.popBackStack() } }
+                    composable("workspaces") { WorkspacesScreen(vm) { nav.popBackStack() } }
                     composable("budgets") { BudgetsScreen(vm) { nav.popBackStack() } }
                 }
             }

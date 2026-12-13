@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 
+const val DEFAULT_WS = "default"
 const val EXPENSE = "EXPENSE"
 const val INCOME = "INCOME"
 
@@ -18,6 +19,7 @@ data class Category(
     val isTrip: Boolean = false,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    val workspaceId: String = DEFAULT_WS,
 )
 
 /** For example Tuition fee under Education. */
@@ -46,6 +48,7 @@ data class Txn(
     val recurringId: String? = null,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    val workspaceId: String = DEFAULT_WS,
 )
 
 @Serializable
@@ -65,6 +68,7 @@ data class RecurringRule(
     val active: Boolean = true,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    val workspaceId: String = DEFAULT_WS,
 )
 
 @Serializable
@@ -77,6 +81,7 @@ data class Goal(
     val targetDay: Long,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    val workspaceId: String = DEFAULT_WS,
 )
 
 /** id is the category id, so each category has at most one monthly budget. */
@@ -89,9 +94,21 @@ data class Budget(
     val deleted: Boolean = false,
 )
 
+/** An organization (or "Personal"). Each one has its own entries, categories, goals, budgets and opening balance. */
+@Serializable
+@Entity(tableName = "workspaces")
+data class Workspace(
+    @PrimaryKey val id: String,
+    val name: String,
+    val opening: Long = 0L,
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)
+
 @Serializable
 data class Snapshot(
     val version: Int = 1,
+    val workspaces: List<Workspace> = emptyList(),
     val categories: List<Category> = emptyList(),
     val subs: List<SubCategory> = emptyList(),
     val txns: List<Txn> = emptyList(),

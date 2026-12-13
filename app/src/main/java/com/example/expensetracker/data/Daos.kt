@@ -6,7 +6,23 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface WorkspaceDao {
+    @Query("SELECT * FROM workspaces WHERE deleted = 0 ORDER BY name")
+    fun all(): Flow<List<Workspace>>
+    @Query("SELECT * FROM workspaces WHERE id = :id")
+    suspend fun get(id: String): Workspace?
+    @Query("SELECT * FROM workspaces WHERE updatedAt > :since")
+    suspend fun changedSince(since: Long): List<Workspace>
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(item: Workspace)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putAll(items: List<Workspace>)
+}
 
 @Dao
 interface CategoryDao {
@@ -18,6 +34,8 @@ interface CategoryDao {
     suspend fun changedSince(since: Long): List<Category>
     @Query("SELECT COUNT(*) FROM categories")
     suspend fun count(): Int
+    @Query("SELECT * FROM categories WHERE workspaceId = :ws AND deleted = 0")
+    suspend fun inWorkspace(ws: String): List<Category>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun put(item: Category)
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -28,6 +46,8 @@ interface CategoryDao {
 interface SubDao {
     @Query("SELECT * FROM subcategories WHERE deleted = 0 ORDER BY name")
     fun all(): Flow<List<SubCategory>>
+    @Query("SELECT * FROM subcategories WHERE deleted = 0 AND categoryId IN (SELECT id FROM categories WHERE workspaceId = :ws)")
+    suspend fun inWorkspace(ws: String): List<SubCategory>
     @Query("SELECT * FROM subcategories WHERE id = :id")
     suspend fun get(id: String): SubCategory?
     @Query("SELECT * FROM subcategories WHERE updatedAt > :since")
@@ -44,6 +64,8 @@ interface TxnDao {
     fun all(): Flow<List<Txn>>
     @Query("SELECT * FROM txns WHERE id = :id")
     suspend fun get(id: String): Txn?
+    @Query("SELECT * FROM txns WHERE workspaceId = :ws AND deleted = 0")
+    suspend fun inWorkspace(ws: String): List<Txn>
     @Query("SELECT COUNT(*) FROM txns WHERE deleted = 0 AND day = :day")
     suspend fun countOnDay(day: Long): Int
     @Query("SELECT * FROM txns WHERE updatedAt > :since")
@@ -58,6 +80,8 @@ interface TxnDao {
 interface RecurringDao {
     @Query("SELECT * FROM recurring WHERE deleted = 0 ORDER BY name")
     fun all(): Flow<List<RecurringRule>>
+    @Query("SELECT * FROM recurring WHERE workspaceId = :ws AND deleted = 0")
+    suspend fun inWorkspace(ws: String): List<RecurringRule>
     @Query("SELECT * FROM recurring WHERE deleted = 0 AND active = 1")
     suspend fun activeNow(): List<RecurringRule>
     @Query("SELECT * FROM recurring WHERE id = :id")
@@ -74,6 +98,8 @@ interface RecurringDao {
 interface GoalDao {
     @Query("SELECT * FROM goals WHERE deleted = 0 ORDER BY targetDay")
     fun all(): Flow<List<Goal>>
+    @Query("SELECT * FROM goals WHERE workspaceId = :ws AND deleted = 0")
+    suspend fun inWorkspace(ws: String): List<Goal>
     @Query("SELECT * FROM goals WHERE id = :id")
     suspend fun get(id: String): Goal?
     @Query("SELECT * FROM goals WHERE updatedAt > :since")
@@ -88,6 +114,8 @@ interface GoalDao {
 interface BudgetDao {
     @Query("SELECT * FROM budgets WHERE deleted = 0")
     fun all(): Flow<List<Budget>>
+    @Query("SELECT * FROM budgets WHERE deleted = 0 AND id IN (SELECT id FROM categories WHERE workspaceId = :ws)")
+    suspend fun inWorkspace(ws: String): List<Budget>
     @Query("SELECT * FROM budgets WHERE id = :id")
     suspend fun get(id: String): Budget?
     @Query("SELECT * FROM budgets WHERE updatedAt > :since")
@@ -99,15 +127,26 @@ interface BudgetDao {
 }
 
 @Database(
-    entities = [Category::class, SubCategory::class, Txn::class, RecurringRule::class, Goal::class, Budget::class],
-    version = 1,
+    entities = [Workspace::class, Category::class, SubCategory::class, Txn::class, RecurringRule::class, Goal::class, Budget::class],
+    version = 2,
     exportSchema = false,
 )
 abstract class AppDb : RoomDatabase() {
+    abstract fun workspaces(): WorkspaceDao
     abstract fun categories(): CategoryDao
     abstract fun subs(): SubDao
     abstract fun txns(): TxnDao
     abstract fun recurring(): RecurringDao
     abstract fun goals(): GoalDao
     abstract fun budgets(): BudgetDao
+}
+
+/** Version 1 had a single set of data. It all moves into the "default" organization. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `workspaces` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `opening` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        for (t in listOf("categories", "txns", "recurring", "goals")) {
+            db.execSQL("ALTER TABLE `$t` ADD COLUMN `workspaceId` TEXT NOT NULL DEFAULT 'default'")
+        }
+    }
 }

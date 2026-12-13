@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.expensetracker.App
 import com.example.expensetracker.data.Budget
+import com.example.expensetracker.data.DEFAULT_WS
+import com.example.expensetracker.data.Workspace
 import com.example.expensetracker.data.Category
 import com.example.expensetracker.data.Goal
 import com.example.expensetracker.data.RecurringRule
@@ -29,13 +31,27 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     val settings: StateFlow<Settings?> = prefs.flow.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val ledger: StateFlow<Ledger> = combine(repo.txns, repo.categories, repo.subs, prefs.flow) { t, c, s, p ->
-        Ledger(t, c, s, p.opening)
+    /** All organizations, and the one that is open now. */
+    val workspaces = repo.workspaces.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val activeWs: StateFlow<Workspace?> = combine(repo.workspaces, prefs.flow) { all, p ->
+        all.firstOrNull { it.id == p.activeWs } ?: all.firstOrNull()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    fun wsId(): String = activeWs.value?.id ?: DEFAULT_WS
+
+    /** Everything below is limited to the open organization. */
+    val ledger: StateFlow<Ledger> = combine(repo.txns, repo.categories, repo.subs, activeWs) { t, c, s, w ->
+        val id = w?.id ?: DEFAULT_WS
+        val cats = c.filter { it.workspaceId == id }
+        val ids = cats.map { it.id }.toSet()
+        Ledger(t.filter { it.workspaceId == id }, cats, s.filter { it.categoryId in ids }, w?.opening ?: 0L)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Ledger(emptyList(), emptyList(), emptyList(), 0))
 
-    val recurring = repo.recurring.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val goals = repo.goals.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val budgets = repo.budgets.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val recurring = combine(repo.recurring, activeWs) { r, w -> r.filter { it.workspaceId == (w?.id ?: DEFAULT_WS) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val goals = combine(repo.goals, activeWs) { g, w -> g.filter { it.workspaceId == (w?.id ?: DEFAULT_WS) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val budgets = combine(repo.budgets, ledger) { b, l -> b.filter { l.cat(it.id) != null } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Shown on the Account screen. Null means nothing is happening. */
     val syncing = MutableStateFlow(false)
@@ -57,7 +73,11 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun finishOnboarding() = launch { prefs.setOnboarded() }
     fun setTheme(v: Int) = launch { prefs.setTheme(v) }
     fun setHide(v: Boolean) = launch { prefs.setHide(v) }
-    fun setOpening(v: Long) = launch { prefs.setOpening(v) }
+    fun setOpening(v: Long) = launch { activeWs.value?.let { repo.save(it.copy(opening = v)) } }
+    fun switchWorkspace(id: String) = launch { prefs.setActiveWs(id) }
+    fun addWorkspace(name: String) = launch { prefs.setActiveWs(repo.addWorkspace(name)) }
+    fun renameWorkspace(w: Workspace, name: String) = launch { repo.save(w.copy(name = name.trim())) }
+    fun deleteWorkspace(id: String) = launch { repo.deleteWorkspace(id) }
     fun setReminder(on: Boolean, hour: Int) = launch {
         prefs.setReminder(on, hour)
         if (on) Scheduler.scheduleReminder(a, hour) else Scheduler.cancelReminder(a)

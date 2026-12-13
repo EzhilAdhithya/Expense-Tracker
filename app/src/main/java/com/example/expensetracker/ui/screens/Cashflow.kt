@@ -77,6 +77,7 @@ private fun bars(l: Ledger, mode: Int): List<Bar> {
 @Composable
 fun CashflowScreen(vm: AppVm, back: () -> Unit) {
     val l by vm.ledger.collectAsStateWithLifecycle()
+    val ws by vm.activeWs.collectAsStateWithLifecycle()
     var mode by remember { mutableIntStateOf(1) }
     var sheet by remember { mutableStateOf(false) }
     val data = bars(l, mode)
@@ -111,7 +112,7 @@ fun CashflowScreen(vm: AppVm, back: () -> Unit) {
             }
         }
     }
-    if (sheet) ModalBottomSheet(onDismissRequest = { sheet = false }) { ExportSheet(l) }
+    if (sheet) ModalBottomSheet(onDismissRequest = { sheet = false }) { ExportSheet(l, ws?.name ?: "Personal") }
 }
 
 private fun periodRange(i: Int): Pair<LongRange, String> {
@@ -125,7 +126,7 @@ private fun periodRange(i: Int): Pair<LongRange, String> {
 }
 
 @Composable
-private fun ExportSheet(l: Ledger) {
+private fun ExportSheet(l: Ledger, orgName: String) {
     val ctx = LocalContext.current
     var format by remember { mutableIntStateOf(0) }  // 0 PDF, 1 CSV
     var period by remember { mutableIntStateOf(0) }
@@ -142,7 +143,7 @@ private fun ExportSheet(l: Ledger) {
         val by = l.expenseByCategory(items).map { it.first.name to it.second }
         val first = items.firstOrNull()?.day; val last = items.lastOrNull()?.day
         val span = if (first != null && last != null) "$label · ${fmtDay(first)} to ${fmtDayYear(last)} · ${items.size} entries" else "$label · no entries"
-        val rd = ReportData("Expense report", span, l.income(items), l.expense(items), by, rows)
+        val rd = ReportData("Expense report: $orgName", span, l.income(items), l.expense(items), by, rows)
         return if (format == 0) Exporter.pdf(rd, summary, list, charts) else Exporter.csv(rd)
     }
 

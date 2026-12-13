@@ -97,7 +97,7 @@ fun RecurringNewScreen(vm: AppVm, close: () -> Unit) {
         }
         PrimaryButton("Save recurring entry", enabled = name.isNotBlank() && parseAmount(amount) > 0 && active != null) {
             val c = active ?: return@PrimaryButton
-            vm.save(RecurringRule(newId(), name.trim(), kind, parseAmount(amount), c.id, null, periods[period], maxOf(1, everyN.toIntOrNull() ?: 1), start, end, start, true, now()))
+            vm.save(RecurringRule(newId(), name.trim(), kind, parseAmount(amount), c.id, null, periods[period], maxOf(1, everyN.toIntOrNull() ?: 1), start, end, start, true, now(), workspaceId = vm.wsId()))
             close()
         }
     }

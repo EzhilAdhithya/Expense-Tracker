@@ -109,7 +109,7 @@ fun GoalNewScreen(vm: AppVm, close: () -> Unit) {
             Sub("${money(t - s)} left over $months months")
         }
         PrimaryButton("Create goal", enabled = name.isNotBlank() && t > 0) {
-            vm.save(Goal(newId(), name.trim(), t, s, due, now())); close()
+            vm.save(Goal(newId(), name.trim(), t, s, due, now(), workspaceId = vm.wsId())); close()
         }
     }
     if (pick) DatePickDialog(due, { due = it }) { pick = false }

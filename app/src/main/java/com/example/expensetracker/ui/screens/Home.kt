@@ -39,6 +39,8 @@ fun HomeScreen(vm: AppVm, go: (String) -> Unit) {
     val l by vm.ledger.collectAsStateWithLifecycle()
     val s by vm.settings.collectAsStateWithLifecycle()
     val budgets by vm.budgets.collectAsStateWithLifecycle()
+    val ws by vm.activeWs.collectAsStateWithLifecycle()
+    val orgCount by vm.workspaces.collectAsStateWithLifecycle()
     val hide = s?.hideBalance == true
     val month = l.inRange(monthRange())
     val monthName = LocalDate.now().month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
@@ -53,6 +55,7 @@ fun HomeScreen(vm: AppVm, go: (String) -> Unit) {
             )
         },
     ) {
+        Chip((ws?.name ?: "Personal") + if (orgCount.size > 1) "  ▾" else "") { go("workspaces") }
         Glass {
             Sub("Balance left")
             Text(if (hide) "₹ ••••••" else money(l.balance), fontSize = 38.sp, fontWeight = FontWeight.Bold, color = if (l.balance < 0) pal.red else pal.ink)

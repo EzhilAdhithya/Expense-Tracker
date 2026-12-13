@@ -8,6 +8,7 @@ fun now() = System.currentTimeMillis()
 fun newId() = UUID.randomUUID().toString()
 
 class Repo(private val db: AppDb) {
+    val workspaces = db.workspaces().all()
     val categories = db.categories().all()
     val subs = db.subs().all()
     val txns = db.txns().all()
@@ -15,6 +16,7 @@ class Repo(private val db: AppDb) {
     val goals = db.goals().all()
     val budgets = db.budgets().all()
 
+    suspend fun save(w: Workspace) = db.workspaces().put(w.copy(updatedAt = now()))
     suspend fun save(c: Category) = db.categories().put(c.copy(updatedAt = now()))
     suspend fun save(s: SubCategory) = db.subs().put(s.copy(updatedAt = now()))
     suspend fun save(t: Txn) = db.txns().put(t.copy(updatedAt = now()))
@@ -39,7 +41,7 @@ class Repo(private val db: AppDb) {
                 // The id depends on the rule and the date, so two devices never add the same entry twice.
                 val id = UUID.nameUUIDFromBytes("${r.id}:$next".toByteArray()).toString()
                 if (db.txns().get(id) == null) {
-                    save(Txn(id, r.type, r.amount, r.categoryId, r.subCategoryId, r.name, next, "Auto", r.id, 0))
+                    save(Txn(id, r.type, r.amount, r.categoryId, r.subCategoryId, r.name, next, "Auto", r.id, 0, workspaceId = r.workspaceId))
                 }
                 next = advance(r, next)
             }
@@ -48,14 +50,38 @@ class Repo(private val db: AppDb) {
     }
 
     suspend fun seedIfNeeded(alreadySeeded: Boolean) {
+        if (db.workspaces().get(DEFAULT_WS) == null) db.workspaces().put(Workspace(DEFAULT_WS, "Personal", 0, now()))
         if (alreadySeeded || db.categories().count() > 0) return
-        for (s in Seed.categories()) db.categories().put(s.category)
-        for (s in Seed.categories()) for (n in s.subs) {
-            db.subs().put(SubCategory("${s.category.id}-$n", s.category.id, n, now()))
+        seedWorkspace(DEFAULT_WS)
+    }
+
+    private suspend fun seedWorkspace(ws: String) {
+        for (s in Seed.categories(ws)) {
+            db.categories().put(s.category)
+            for (n in s.subs) db.subs().put(SubCategory("${s.category.id}-$n", s.category.id, n, now()))
         }
     }
 
+    suspend fun addWorkspace(name: String): String {
+        val id = newId()
+        db.workspaces().put(Workspace(id, name.trim(), 0, now()))
+        seedWorkspace(id)
+        return id
+    }
+
+    /** Hides the organization and everything in it. The change reaches other devices on the next sync. */
+    suspend fun deleteWorkspace(id: String) {
+        db.txns().inWorkspace(id).forEach { save(it.copy(deleted = true)) }
+        db.recurring().inWorkspace(id).forEach { save(it.copy(deleted = true)) }
+        db.goals().inWorkspace(id).forEach { save(it.copy(deleted = true)) }
+        db.budgets().inWorkspace(id).forEach { save(it.copy(deleted = true)) }
+        db.subs().inWorkspace(id).forEach { save(it.copy(deleted = true)) }
+        db.categories().inWorkspace(id).forEach { save(it.copy(deleted = true)) }
+        db.workspaces().get(id)?.let { save(it.copy(deleted = true)) }
+    }
+
     suspend fun snapshotSince(since: Long) = Snapshot(
+        workspaces = db.workspaces().changedSince(since),
         categories = db.categories().changedSince(since),
         subs = db.subs().changedSince(since),
         txns = db.txns().changedSince(since),
@@ -66,6 +92,7 @@ class Repo(private val db: AppDb) {
 
     /** Merges a snapshot: an item is taken only when it is newer than the local copy. */
     suspend fun apply(s: Snapshot) {
+        db.workspaces().putAll(s.workspaces.filter { n -> db.workspaces().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })
         db.categories().putAll(s.categories.filter { n -> db.categories().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })
         db.subs().putAll(s.subs.filter { n -> db.subs().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })
         db.txns().putAll(s.txns.filter { n -> db.txns().get(n.id).let { it == null || it.updatedAt < n.updatedAt } })

@@ -131,12 +131,12 @@ fun EntryScreen(vm: AppVm, editId: String?, close: () -> Unit) {
 
         PrimaryButton(if (existing != null) "Save changes" else if (type == INCOME) "Save income" else "Save expense", enabled = amount > 0 && activeCat != null) {
             val c = activeCat ?: return@PrimaryButton
-            val t = (existing ?: Txn(newId(), type, amount, c.id, subId, note.trim(), dayV, method, null, now()))
+            val t = (existing ?: Txn(newId(), type, amount, c.id, subId, note.trim(), dayV, method, null, now(), workspaceId = vm.wsId()))
                 .copy(type = type, amount = amount, categoryId = c.id, subCategoryId = subId, note = note.trim(), day = dayV, method = method)
             vm.save(t)
             if (repeatMonthly) {
                 val first = day(dayV).plusMonths(1).toEpochDay()
-                vm.save(RecurringRule(newId(), note.trim().ifEmpty { c.name }, type, amount, c.id, subId, "MONTHLY", 1, dayV, null, first, true, now()))
+                vm.save(RecurringRule(newId(), note.trim().ifEmpty { c.name }, type, amount, c.id, subId, "MONTHLY", 1, dayV, null, first, true, now(), workspaceId = vm.wsId()))
             }
             close()
         }
