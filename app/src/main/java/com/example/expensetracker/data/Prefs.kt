@@ -17,6 +17,7 @@ data class Settings(
     val theme: Int = 0,              // 0 system, 1 light, 2 dark
     val reminderOn: Boolean = false,
     val reminderHour: Int = 21,
+    val reminderMinute: Int = 0,
     val activeWs: String = "default",
     val hideBalance: Boolean = false,
     val lastSync: Long = 0L,
@@ -28,6 +29,7 @@ class Prefs(private val ctx: Context) {
     private val kTheme = intPreferencesKey("theme")
     private val kRemind = booleanPreferencesKey("reminder_on")
     private val kHour = intPreferencesKey("reminder_hour")
+    private val kMinute = intPreferencesKey("reminder_minute")
     private val kActive = stringPreferencesKey("active_ws")
     private val kHide = booleanPreferencesKey("hide_balance")
     private val kSync = longPreferencesKey("last_sync")
@@ -40,6 +42,7 @@ class Prefs(private val ctx: Context) {
             theme = it[kTheme] ?: 0,
             reminderOn = it[kRemind] ?: false,
             reminderHour = it[kHour] ?: 21,
+            reminderMinute = it[kMinute] ?: 0,
             activeWs = it[kActive] ?: "default",
             hideBalance = it[kHide] ?: false,
             lastSync = it[kSync] ?: 0L,
@@ -49,7 +52,7 @@ class Prefs(private val ctx: Context) {
 
     suspend fun setOnboarded() = ctx.store.edit { it[kOnboarded] = true }
     suspend fun setTheme(v: Int) = ctx.store.edit { it[kTheme] = v }
-    suspend fun setReminder(on: Boolean, hour: Int) = ctx.store.edit { it[kRemind] = on; it[kHour] = hour }
+    suspend fun setReminder(on: Boolean, hour: Int, minute: Int) = ctx.store.edit { it[kRemind] = on; it[kHour] = hour; it[kMinute] = minute }
     suspend fun setActiveWs(id: String) = ctx.store.edit { it[kActive] = id }
     suspend fun setHide(v: Boolean) = ctx.store.edit { it[kHide] = v }
     suspend fun setSync(time: Long, error: Boolean) = ctx.store.edit {

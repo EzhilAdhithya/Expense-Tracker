@@ -30,7 +30,7 @@ class App : Application() {
             repo.seedIfNeeded(prefs.seeded())
             repo.runRecurring()
             val s = prefs.flow.first()
-            if (s.reminderOn) Scheduler.scheduleReminder(this@App, s.reminderHour)
+            if (s.reminderOn) Scheduler.scheduleReminder(this@App, s.reminderHour, s.reminderMinute)
         }
     }
 }

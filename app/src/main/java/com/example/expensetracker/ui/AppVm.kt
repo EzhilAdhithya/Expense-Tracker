@@ -66,6 +66,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun save(t: Txn) = launch { repo.save(t) }
     fun deleteTxn(id: String) = launch { repo.deleteTxn(id) }
     fun save(c: Category) = launch { repo.save(c) }
+    fun deleteCategory(id: String, moveTo: String?) = launch { repo.deleteCategoryMoving(id, moveTo) }
     fun save(s: SubCategory) = launch { repo.save(s) }
     fun deleteSub(id: String) = launch { repo.deleteSub(id) }
     fun save(r: RecurringRule) = launch { repo.save(r); repo.runRecurring() }
@@ -88,9 +89,9 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun save(t: Tenant) = launch { repo.save(t) }
     fun renameWorkspace(w: Workspace, name: String) = launch { repo.save(w.copy(name = name.trim())) }
     fun deleteWorkspace(id: String) = launch { repo.deleteWorkspace(id) }
-    fun setReminder(on: Boolean, hour: Int) = launch {
-        prefs.setReminder(on, hour)
-        if (on) Scheduler.scheduleReminder(a, hour) else Scheduler.cancelReminder(a)
+    fun setReminder(on: Boolean, hour: Int, minute: Int) = launch {
+        prefs.setReminder(on, hour, minute)
+        if (on) Scheduler.scheduleReminder(a, hour, minute) else Scheduler.cancelReminder(a)
     }
 
     fun syncNow() = launch {

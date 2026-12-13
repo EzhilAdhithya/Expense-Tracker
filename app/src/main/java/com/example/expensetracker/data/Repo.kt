@@ -32,6 +32,17 @@ class Repo(private val db: AppDb) {
     suspend fun deleteGoal(id: String) { db.goals().get(id)?.let { save(it.copy(deleted = true)) } }
     suspend fun deleteSub(id: String) { db.subs().get(id)?.let { save(it.copy(deleted = true)) } }
     suspend fun deleteCategory(id: String) { db.categories().get(id)?.let { save(it.copy(deleted = true)) } }
+    /** Deletes a category with its sub-categories and budget. Entries and repeating rules move to [moveTo] when it is given. */
+    suspend fun deleteCategoryMoving(id: String, moveTo: String?) {
+        val c = db.categories().get(id) ?: return
+        if (moveTo != null) {
+            db.txns().inWorkspace(c.workspaceId).filter { it.categoryId == id }.forEach { save(it.copy(categoryId = moveTo, subCategoryId = null)) }
+            db.recurring().inWorkspace(c.workspaceId).filter { it.categoryId == id }.forEach { save(it.copy(categoryId = moveTo, subCategoryId = null)) }
+        }
+        db.subs().inWorkspace(c.workspaceId).filter { it.categoryId == id }.forEach { save(it.copy(deleted = true)) }
+        db.budgets().get(id)?.let { save(it.copy(deleted = true)) }
+        save(c.copy(deleted = true))
+    }
     suspend fun countOnDay(day: Long) = db.txns().countOnDay(day)
 
     /** Adds the entries that were due since the last run, one per missed date. */
